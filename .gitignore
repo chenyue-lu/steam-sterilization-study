@@ -7,8 +7,17 @@
 data/
 # Store potentially restricted generated analytical outputs here.
 outputs/
-# Generated analytical reports and figures may contain restricted source observations.
-/results/
+# Track only the required generated artifacts locally; redistribution is unresolved.
+/results/*
+!/results/quality_findings.csv
+!/results/exposure_profiles.csv
+!/results/probe_summary.csv
+!/results/record_summary.csv
+!/results/figures/
+/results/figures/*
+!/results/figures/temperature_profiles.png
+!/results/figures/cumulative_f0.png
+!/results/figures/f0_comparison.png
 
 # Python environment
 .venv/

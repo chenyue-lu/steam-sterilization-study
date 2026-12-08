@@ -19,7 +19,7 @@ Both sheets use B:AC for CH01–CH14, CH16–CH17, CH19–CH20, CH22–CH26 and 
 
 The supplied brief describes industrial canned-food retort records; the workbook does not independently establish that provenance. Creator, modifier, company and file timestamps are embedded file properties, not verified data authorship or experiment dates. The local findings retain those properties. A stored OneDrive path is a provenance breadcrumb, not a source citation or verified access method. Temperature units, channel roles/locations, instruments, calibration, product/load specifications and operating conditions are undocumented. The existing chart contains broken references; its caches are not input data.
 
-Source attribution, rights ownership and redistribution terms are unresolved. The workbook, local snapshots in `data/`, and generated reports in `results/` or `outputs/` remain ignored. There are no public download instructions or confirmed public reproduction rights. To reproduce the source assessment, obtain authorized access and place the unchanged `DATASET.xlsx` at the repository root. No extra source snapshot is needed for the current loader. If a snapshot becomes necessary, keep its original filename under `data/` and leave it ignored. Publishing any originals requires confirmed terms and an explicit file-specific allow rule. This README's descriptive source facts also need review before future publication.
+Source attribution, rights ownership and redistribution terms are unresolved. The workbook, local snapshots in `data/`, `outputs/`, and unlisted files under `results/` remain ignored. Exact-path exceptions allow local tracking of the four required generated CSVs and three figures listed below. Local versioning does not grant redistribution rights: none of these source-derived artifacts has been cleared for public release. In particular, `exposure_profiles.csv` reproduces observed temperatures and `quality_findings.csv` includes source observations and metadata. Attribution and applicable reuse terms must be resolved before distributing the repository or these artifacts; this README's descriptive source facts also require review. No public download instructions or confirmed public reproduction rights are available. To reproduce the analysis, obtain authorized access and place the unchanged `DATASET.xlsx` at the repository root. No extra source snapshot is needed for the current loader. If a snapshot becomes necessary, keep its original filename under `data/` and leave it ignored. Publishing originals requires confirmed terms and an explicit file-specific allow rule.
 
 Synthetic tests construct their own temperatures in memory. They are not observations and do not substitute for the private source in the reported assessment.
 
@@ -131,7 +131,7 @@ These supplementary statistics do not resolve the comparability limitations or a
 
 The comparison figure shows one point per eligible channel, with diamonds for all recorded minima. Boxes show the linearly calculated Q1–Q3 interval and median, with minimum–maximum whiskers. They are descriptive summaries, without standard errors or confidence intervals. Unavailable channels have an explicit label and no point.
 
-The local [quality findings](results/quality_findings.csv), [exposure profiles](results/exposure_profiles.csv), [probe summary](results/probe_summary.csv) and [record summary](results/record_summary.csv) preserve detailed results and limitations. All generated artifacts remain ignored because they include potentially restricted source information; figure links require a local authorized run.
+The locally tracked [quality findings](results/quality_findings.csv), [exposure profiles](results/exposure_profiles.csv), [probe summary](results/probe_summary.csv) and [record summary](results/record_summary.csv), together with the three figures, preserve detailed results and limitations. Their inclusion in local Git history supports review and does not establish permission to redistribute their potentially restricted source information.
 
 ## Setup and reproduction
 
@@ -169,15 +169,15 @@ The entry point regenerates all four CSVs and three PNGs listed below, and exits
 | [steam_study/analysis.py](steam_study/analysis.py) | Separate probe-level lethal rates, integration, withholding and summaries |
 | [steam_study/plots.py](steam_study/plots.py) | Temperature/cumulative-F₀ profiles and a channel-level final-F₀ comparison |
 | [tests/test_project.py](tests/test_project.py) | Consolidated synthetic and optional source-dependent tests |
-| [results/quality_findings.csv](results/quality_findings.csv) | Generated local assessment; ignored and not authorized for redistribution |
-| [results/exposure_profiles.csv](results/exposure_profiles.csv) | Per-observation temperatures, minutes, lethal rates and cumulative F₀; ignored |
-| [results/probe_summary.csv](results/probe_summary.csv) | All channels, observed coverage, calculation status, final F₀ and minimum flags; ignored |
-| [results/record_summary.csv](results/record_summary.csv) | Preserved primary fields plus descriptive F₀ statistics, included/excluded IDs, availability and testing decisions; ignored |
-| [results/figures/temperature_profiles.png](results/figures/temperature_profiles.png) | Both records' channel temperature profiles; ignored |
-| [results/figures/cumulative_f0.png](results/figures/cumulative_f0.png) | Calculable channels' cumulative exposure and minima; ignored |
-| [results/figures/f0_comparison.png](results/figures/f0_comparison.png) | Eligible final probe F₀ values and descriptive boxes, with original IDs, minima and coverage; ignored |
+| [results/quality_findings.csv](results/quality_findings.csv) | Generated quality findings and source context |
+| [results/exposure_profiles.csv](results/exposure_profiles.csv) | Per-observation temperatures, minutes, lethal rates and cumulative F₀ |
+| [results/probe_summary.csv](results/probe_summary.csv) | All channels, observed coverage, calculation status, final F₀ and minimum flags |
+| [results/record_summary.csv](results/record_summary.csv) | Primary fields plus descriptive F₀ statistics, included/excluded IDs, availability and testing decisions |
+| [results/figures/temperature_profiles.png](results/figures/temperature_profiles.png) | Both records' channel temperature profiles |
+| [results/figures/cumulative_f0.png](results/figures/cumulative_f0.png) | Calculable channels' cumulative exposure and minima |
+| [results/figures/f0_comparison.png](results/figures/f0_comparison.png) | Eligible final probe F₀ values and descriptive boxes, with original IDs, minima and coverage |
 
-The original workbook, local instruction documents and source-derived reports are excluded from Git. The code, tests, pinned dependencies and README can be committed locally; source redistribution remains unresolved and no public release is authorized by this milestone.
+The original workbook and local instruction documents are excluded from Git. The seven generated artifacts above are tracked locally alongside code, tests, pinned dependencies and this README. Their redistribution remains unresolved; no public release or push is authorized by this milestone.
 
 ## Assumptions and limitations
 
