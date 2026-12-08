@@ -12,6 +12,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 
 from steam_study import config
+from steam_study.analysis import CALCULATED, analyze_records, calculate_exposure, lethal_rates
 from steam_study.data import assess_inputs, assess_record, load_record
 
 
@@ -240,6 +241,175 @@ class PreservedSourceTests(unittest.TestCase):
         self.assertEqual(set(findings.loc[findings["issue"] == "source_fingerprint_changed", "record"]), set(config.RECORDS))
         self.assertTrue(findings.loc[findings["issue"] == "channel_assessment", "blocks_calculation"].all())
         self.assertTrue(all(len(summary["blocked_channels"]) == 28 for summary in summaries))
+        records, _, _ = assess_inputs()
+        profiles, probes, record_summaries, _ = analyze_records(records, findings)
+        self.assertTrue(profiles["cumulative_f0_minutes"].isna().all())
+        self.assertTrue(probes["final_f0_minutes"].isna().all())
+        self.assertTrue(record_summaries["minimum_f0_minutes"].isna().all())
+
+    def test_source_exposure_profiles_cover_all_channels_and_endpoints(self):
+        records, findings, _ = assess_inputs()
+        profiles, probes, summaries, errors = analyze_records(records, findings)
+        self.assertEqual(len(profiles), 9212)
+        self.assertEqual(len(probes), 56)
+        self.assertEqual(len(summaries), 2)
+        self.assertTrue(errors.empty)
+        self.assertFalse(profiles.duplicated(["record", "channel", "source_row"]).any())
+        indexed_probes = probes.set_index(["record", "channel"])
+        for (record, channel), series in profiles.groupby(["record", "channel"], sort=False):
+            frame = records[record]
+            self.assertEqual(series["source_row"].tolist(), frame.index.tolist())
+            np.testing.assert_array_equal(series["temperature_observed"], frame[channel])
+            np.testing.assert_array_equal(series["elapsed_minutes"], frame[config.TIME_COLUMN].to_numpy(dtype=float) * 60)
+            cumulative = series["cumulative_f0_minutes"].to_numpy()
+            self.assertEqual(cumulative[0], 0)
+            self.assertTrue(np.isfinite(cumulative).all())
+            self.assertTrue((np.diff(cumulative) >= 0).all())
+            self.assertEqual(cumulative[-1], indexed_probes.loc[(record, channel), "final_f0_minutes"])
+        for item in summaries.to_dict("records"):
+            actual = probes[probes["record"] == item["record"]]
+            self.assertEqual(item["minimum_f0_minutes"], actual["final_f0_minutes"].min())
+            self.assertEqual(item["maximum_f0_minutes"], actual["final_f0_minutes"].max())
+            self.assertEqual(set(item["minimum_channel_ids"].split(";")), set(actual.loc[actual["is_minimum"], "channel"]))
+            self.assertTrue(item["minimum_scope_complete"])
+
+
+class ExposureCalculationTests(unittest.TestCase):
+    def test_constant_reference_temperature_with_nonzero_start(self):
+        for hours in ([0, 1 / 60, 3 / 60], [5, 5 + 1 / 60, 5 + 3 / 60]):
+            with self.subTest(hours=hours):
+                rates, cumulative = calculate_exposure(hours, [121.1, 121.1, 121.1])
+                np.testing.assert_allclose(rates, [1, 1, 1], rtol=0, atol=1e-12)
+                np.testing.assert_allclose(cumulative, [0, 1, 3], rtol=0, atol=1e-12)
+
+    def test_hand_calculated_unequal_interval_example(self):
+        rates, cumulative = calculate_exposure([0, 1 / 60, 3 / 60], [121.1, 111.1, 121.1])
+        np.testing.assert_allclose(rates, [1, 0.1, 1], rtol=0, atol=1e-12)
+        # Hand trapezoids: 1*(1+0.1)/2=0.55; 2*(0.1+1)/2=1.10.
+        np.testing.assert_allclose(cumulative, [0, 0.55, 1.65], rtol=0, atol=1e-12)
+        self.assertTrue((np.diff(cumulative) >= 0).all())
+
+    def test_invalid_series_and_numerical_overflow_are_rejected(self):
+        for hours, temperatures in (([0, 0], [121.1, 121.1]), ([1, 0], [121.1, 121.1]),
+                                    ([0, np.nan], [121.1, 121.1]), ([0], [121.1]),
+                                    ([0, 1], [121.1]), ([0, 1], [121.1, None]),
+                                    ([0, 1], [121.1, np.inf]), ([-1, 0], [121.1, 121.1])):
+            with self.subTest(hours=hours, temperatures=temperatures):
+                with self.assertRaises(ValueError):
+                    calculate_exposure(hours, temperatures)
+        with self.assertRaisesRegex(ValueError, "numeric range"):
+            lethal_rates([10000])
+
+
+class ExposureSummaryTests(unittest.TestCase):
+    def analyze(self, frame):
+        findings, _ = assess_record(frame, "perforated_plate")
+        return analyze_records({"perforated_plate": frame}, pd.DataFrame(findings))
+
+    def test_all_tied_minima_and_unrounded_record_summary(self):
+        frame = synthetic_frame([0, 1 / 60, 3 / 60])
+        for channel in config.CHANNEL_IDS:
+            frame[channel] = [121.1] * 3
+        frame["CH01"] = [111.1] * 3
+        frame["CH02"] = [111.1] * 3
+        original = frame.copy(deep=True)
+        profiles, probes, records, errors = self.analyze(frame)
+        actual = probes[probes["record"] == "perforated_plate"]
+        summary = records[records["record"] == "perforated_plate"].iloc[0]
+        self.assertEqual(actual.loc[actual["is_minimum"], "channel"].tolist(), ["CH01", "CH02"])
+        self.assertEqual(summary["minimum_channel_ids"], "CH01;CH02")
+        self.assertAlmostEqual(summary["minimum_f0_minutes"], 0.3)
+        self.assertAlmostEqual(summary["maximum_f0_minutes"], 3.0)
+        self.assertAlmostEqual(summary["range_f0_minutes"], 2.7)
+        self.assertEqual((summary["recorded_channels"], summary["calculable_channels"], summary["incalculable_recorded_channels"]), (28, 28, 0))
+        self.assertTrue(summary["minimum_scope_complete"])
+        self.assertTrue(errors.empty)
+        self.assertEqual(set(profiles["channel"]), set(config.CHANNEL_IDS))
+        for item in actual.to_dict("records"):
+            series = profiles[profiles["channel"] == item["channel"]]
+            self.assertEqual(series["cumulative_f0_minutes"].iloc[0], 0)
+            self.assertTrue((np.diff(series["cumulative_f0_minutes"]) >= 0).all())
+            self.assertEqual(series["cumulative_f0_minutes"].iloc[-1], item["final_f0_minutes"])
+        pd.testing.assert_frame_equal(frame, original)
+
+    def test_incalculable_channel_retains_observations_and_has_no_partial_f0(self):
+        frame = synthetic_frame([0, 1 / 60, 3 / 60])
+        frame.loc[3, "CH01"] = None
+        profiles, probes, records, errors = self.analyze(frame)
+        actual = probes[probes["record"] == "perforated_plate"]
+        blocked = actual[actual["channel"] == "CH01"].iloc[0]
+        self.assertEqual(blocked["calculation_status"], "withheld")
+        self.assertTrue(pd.isna(blocked["final_f0_minutes"]))
+        self.assertTrue(pd.isna(blocked["is_minimum"]))
+        self.assertEqual(blocked["valid_temperature_count"], 2)
+        affected = profiles[profiles["channel"] == "CH01"]
+        self.assertEqual(affected["source_row"].tolist(), [2, 3, 4])
+        self.assertEqual(affected["source_cell"].tolist(), ["B2", "B3", "B4"])
+        self.assertTrue(affected["cumulative_f0_minutes"].isna().all())
+        self.assertTrue(affected["lethal_rate"].isna().all())
+        self.assertEqual(affected["temperature_observed"].tolist(), [70.0, None, 70.0])
+        summary = records[records["record"] == "perforated_plate"].iloc[0]
+        self.assertEqual((summary["recorded_channels"], summary["calculable_channels"], summary["incalculable_recorded_channels"]), (28, 27, 1))
+        self.assertFalse(summary["minimum_scope_complete"])
+        self.assertEqual(summary["withheld_or_unavailable_channel_ids"], "CH01")
+        self.assertEqual(set(summary["minimum_channel_ids"].split(";")), set(config.CHANNEL_IDS) - {"CH01"})
+        self.assertTrue(errors.empty)
+
+    def test_invalid_time_axis_withholds_every_channel_and_minimum(self):
+        profiles, probes, records, _ = self.analyze(synthetic_frame([0, 1, 1]))
+        actual = probes[probes["record"] == "perforated_plate"]
+        self.assertTrue(actual["final_f0_minutes"].isna().all())
+        self.assertTrue(actual["is_minimum"].isna().all())
+        self.assertTrue(profiles["cumulative_f0_minutes"].isna().all())
+        summary = records[records["record"] == "perforated_plate"].iloc[0]
+        self.assertEqual(summary["calculable_channels"], 0)
+        self.assertEqual(summary["minimum_channel_ids"], "")
+        self.assertTrue(pd.isna(summary["minimum_f0_minutes"]))
+        self.assertFalse(summary["time_axis_valid"])
+
+    def test_numerical_failure_is_explicit_and_does_not_drop_the_channel(self):
+        frame = synthetic_frame([0, 1])
+        frame["CH01"] = [10000, 10000]
+        profiles, probes, records, errors = self.analyze(frame)
+        self.assertEqual(errors["channel"].tolist(), ["CH01"])
+        self.assertTrue(errors["blocks_calculation"].all())
+        self.assertTrue(profiles.loc[profiles["channel"] == "CH01", "cumulative_f0_minutes"].isna().all())
+        self.assertEqual(len(probes[probes["record"] == "perforated_plate"]), 28)
+        self.assertEqual(records.iloc[0]["calculable_channels"], 27)
+
+    def test_unavailable_record_is_accounted_for_without_inventing_observations(self):
+        _, probes, records, _ = self.analyze(synthetic_frame([0, 1]))
+        missing = records[records["record"] == "rod_type_rack"].iloc[0]
+        self.assertEqual(missing["calculation_status"], "record_unavailable")
+        self.assertTrue(pd.isna(missing["recorded_channels"]))
+        self.assertEqual(missing["unavailable_expected_channels"], 28)
+        self.assertEqual(missing["minimum_channel_ids"], "")
+        missing_probes = probes[probes["record"] == "rod_type_rack"]
+        self.assertFalse(missing_probes["recorded"].any())
+        self.assertTrue(missing_probes["final_f0_minutes"].isna().all())
+
+    def test_figures_omit_withheld_f0_and_preserve_actual_plot_values(self):
+        from steam_study.plots import create_figures, plt
+        frame = synthetic_frame([0, 1 / 60, 3 / 60])
+        frame.loc[3, "CH01"] = None
+        profiles, probes, records, _ = self.analyze(frame)
+        figures = create_figures(profiles, probes, records)
+        try:
+            temp_lines = figures["temperature"].axes[0].get_lines()
+            f0_lines = figures["cumulative"].axes[0].get_lines()
+            self.assertEqual({line.get_label() for line in temp_lines}, set(config.CHANNEL_IDS))
+            self.assertEqual({line.get_label() for line in f0_lines}, set(config.CHANNEL_IDS) - {"CH01"})
+            for line in f0_lines:
+                exported = profiles[profiles["channel"] == line.get_label()]
+                np.testing.assert_array_equal(line.get_xdata(), exported["elapsed_minutes"])
+                np.testing.assert_array_equal(line.get_ydata(), exported["cumulative_f0_minutes"])
+            self.assertEqual(figures["cumulative"].axes[1].get_lines(), [])
+            self.assertEqual(figures["cumulative"].axes[0].get_xlim(), figures["cumulative"].axes[1].get_xlim())
+            for figure in figures.values():
+                figure.canvas.draw()
+        finally:
+            for figure in figures.values():
+                plt.close(figure)
 
 
 if __name__ == "__main__":

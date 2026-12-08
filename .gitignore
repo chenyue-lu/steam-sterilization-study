@@ -7,7 +7,7 @@
 data/
 # Store potentially restricted generated analytical outputs here.
 outputs/
-# Input-assessment reports may contain restricted source observations.
+# Generated analytical reports and figures may contain restricted source observations.
 /results/
 
 # Python environment
