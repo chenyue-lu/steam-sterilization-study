@@ -13,6 +13,7 @@ RECORD_SUMMARY_PATH = RESULTS_DIR / "record_summary.csv"
 FIGURES_DIR = RESULTS_DIR / "figures"
 TEMPERATURE_FIGURE_PATH = FIGURES_DIR / "temperature_profiles.png"
 CUMULATIVE_FIGURE_PATH = FIGURES_DIR / "cumulative_f0.png"
+F0_COMPARISON_FIGURE_PATH = FIGURES_DIR / "f0_comparison.png"
 MATPLOTLIB_CACHE_DIR = PROJECT_ROOT / ".venv" / "matplotlib"
 SOURCE_SHA256 = "b0840ac452fce2403ffe7e1af22130bcf39660a93b52c45ed64961299f452028"
 
@@ -34,6 +35,9 @@ REFERENCE_TEMPERATURE_C = 121.1
 Z_C = 10.0
 MASTER_SEED = 42
 MINIMUM_LABEL = "lowest calculated F₀ among recorded channels"
+DESCRIPTIVE_SD_DDOF = 1
+DESCRIPTIVE_QUANTILE_METHOD = "linear"
+RACK_TESTING_DECISION = "rack-level statistical significance cannot be determined from the available experimental design."
 
 # Screening choices, not source specifications or process-acceptance thresholds.
 TIME_INTERVAL_RTOL = 1e-7

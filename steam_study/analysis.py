@@ -68,6 +68,45 @@ def numeric_view(values):
     return numbers
 
 
+def eligible_final_probes(probes):
+    """Select finite, defensible full-observed-window results, retaining zero F₀."""
+    return [item for item in probes if item["recorded"] and item["calculation_status"] == CALCULATED
+            and pd.notna(item["final_f0_minutes"]) and np.isfinite(item["final_f0_minutes"])]
+
+
+def describe_final_f0(probes):
+    """Descriptive spread of recorded channel results, never cycle repeatability."""
+    included = eligible_final_probes(probes)
+    included_ids = {item["channel"] for item in included}
+    excluded = [item for item in probes if item["recorded"] and item["channel"] not in included_ids]
+    values = np.array([item["final_f0_minutes"] for item in included], dtype=float)
+    count = len(values)
+    mean = float(values.mean()) if count else np.nan
+    sd = float(values.std(ddof=config.DESCRIPTIVE_SD_DDOF)) if count >= 2 else np.nan
+    q1, q3 = np.quantile(values, [0.25, 0.75], method=config.DESCRIPTIVE_QUANTILE_METHOD) if count else (np.nan, np.nan)
+    return {
+        "descriptive_included_channels": count,
+        "descriptive_excluded_channels": len(excluded) if any(item["recorded"] for item in probes) else np.nan,
+        "descriptive_included_channel_ids": ";".join(item["channel"] for item in included),
+        "descriptive_excluded_channel_ids": ";".join(item["channel"] for item in excluded),
+        "mean_f0_minutes": mean,
+        "median_f0_minutes": float(np.median(values)) if count else np.nan,
+        "sd_f0_minutes": sd,
+        "cv_f0_percent": 100 * sd / mean if count >= 2 and mean != 0 else np.nan,
+        "q1_f0_minutes": float(q1), "q3_f0_minutes": float(q3), "iqr_f0_minutes": float(q3 - q1),
+        "sd_status": "available" if count >= 2 else "unavailable_fewer_than_two_eligible_channels",
+        "cv_status": ("unavailable_fewer_than_two_eligible_channels" if count < 2 else
+                      "unavailable_mean_zero" if mean == 0 else "available"),
+        "descriptive_sd_ddof": config.DESCRIPTIVE_SD_DDOF,
+        "descriptive_quantile_method": config.DESCRIPTIVE_QUANTILE_METHOD,
+        "descriptive_scope": "Descriptive variation among recorded channels, not estimates of cycle repeatability; original full observed windows in start_minutes/end_minutes.",
+        "comparison_window_decision": "full_observed_windows_only; shared_process_origin_unestablished",
+        "rack_level_testing_status": "unsupported",
+        "rack_level_testing_decision": config.RACK_TESTING_DECISION,
+        "rack_level_testing_interpretation": "Independent cycle replication is unverified; probes and time points are not rack-level replicates. This is not evidence of no difference.",
+    }
+
+
 def analyze_records(records, quality_findings):
     """Return profiles, probe/record summaries and additional calculation findings.
 
@@ -171,6 +210,8 @@ def analyze_records(records, quality_findings):
             "calculation_limitation": ASSUMPTIONS + (" Minima cover calculable channels only; withheld or unavailable channels are listed." if withheld else " Observed windows only; cycle completeness unknown."),
             "temperature_units": config.TEMPERATURE_UNITS, **source,
         })
+        # Append new fields without altering existing full-window results or their order.
+        record_rows[-1].update(describe_final_f0(record_probes))
     profile_table = pd.concat(profiles, ignore_index=True) if profiles else pd.DataFrame(columns=PROFILE_COLUMNS)
     probe_table = pd.DataFrame(probes)
     probe_table["is_minimum"] = probe_table["is_minimum"].astype("boolean")

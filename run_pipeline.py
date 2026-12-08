@@ -5,7 +5,7 @@ import pandas as pd
 from steam_study import config
 from steam_study.analysis import analyze_records
 from steam_study.data import assess_inputs
-from steam_study.plots import save_figures
+from steam_study.plots import save_f0_comparison, save_figures
 
 
 def main():
@@ -24,6 +24,7 @@ def main():
         for name in ("elapsed_minutes", "temperature_assumed_c", "lethal_rate", "cumulative_f0_minutes")
     })
     save_figures(saved_profiles, probes, record_summary)
+    save_f0_comparison(probes, record_summary)
     for summary in summaries:
         print(f"{summary['worksheet']}: {summary['observations']} observations, "
               f"{summary['channels']} channels, {summary['start_hours']} to "
@@ -40,6 +41,7 @@ def main():
               f"{minimum_console_label}: {item['minimum_channel_ids'] or 'unavailable'}; "
               f"F0={item['minimum_f0_minutes']:.9g} minutes.")
     print("Celsius is assumed and unconfirmed; attribution/reuse unresolved. Modeled exposure over observed windows only.")
+    print(config.RACK_TESTING_DECISION)
     return 1 if len(blockers) else 0
 
 
