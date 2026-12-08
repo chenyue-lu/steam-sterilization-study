@@ -1,0 +1,67 @@
+# Original dataset and private analytical data
+/steam_sterilization_mvp_brief.md
+/skills.md
+*.xlsx
+*.xls
+# Store private input data here, including data/private/.
+data/
+# Store potentially restricted generated analytical outputs here.
+outputs/
+# Input-assessment reports may contain restricted source observations.
+/results/
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+
+# Root-local secret files; keep similarly named synthetic fixtures trackable.
+/credentials
+/credentials.*
+/client_secret*.json
+/secret.*
+/secrets.*
+/token
+/token.*
+/tokens.*
+/.netrc
+/_netrc
+/.npmrc
+/.pypirc
+/.git-credentials
+
+# Root-local private keys and key stores.
+/*.key
+/*.pem
+/*.p12
+/*.pfx
+/*.ppk
+/*.jks
+/*.keystore
+/id_rsa
+/id_dsa
+/id_ecdsa
+/id_ed25519
+/id_ecdsa_sk
+/id_ed25519_sk
+
+# Dedicated secret storage and local authentication directories.
+/.secrets/
+/secrets/
+/.credentials/
+/credentials/
+/.auth/
+/.ssh/
+/.aws/
+/.azure/
+/.gnupg/
+/.kube/
+/.docker/
+/.config/gcloud/
+/.config/gh/
