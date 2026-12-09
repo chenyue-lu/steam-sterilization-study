@@ -187,6 +187,8 @@ Without the locally downloaded workbook, five source-dependent tests are explici
 
 ## Repository and outputs
 
+Public repository: [chenyue-lu/steam-sterilization-study](https://github.com/chenyue-lu/steam-sterilization-study), with `main` as the default branch. The complete project history is retained.
+
 | Location | Contents |
 |---|---|
 | [.gitignore](.gitignore) | One root ignore policy for local instructions, source data, restricted reports, environment, caches and secrets |
@@ -215,7 +217,7 @@ The verified public license resolves the earlier source-copyright reuse gap for 
 
 CC BY 4.0 does not generally grant privacy or publicity rights. The reviewed tracked history contains the public workbook's creator/modifier names and company field in `quality_findings.csv`; these are source properties, not newly verified authors. No additional nonpublic personal information or absolute local storage paths were identified in tracked text. The untracked workbook embeds a personal cloud-storage path/account identifier; it is not reproduced in the tracked outputs and remains excluded from release. Public source availability is not itself a waiver of privacy rights.
 
-Git commit metadata contains the repository author's email address. Before a public push, the repository owner should confirm acceptance of that visibility and the intended repository/history scope. No source-specific consent blocker beyond the documented public-source metadata was identified in this review. A separate software reuse license has not been selected; CC BY 4.0 here concerns the dataset material. The repository is ready for the publication decision on this basis, with final owner authorization and the email-visibility decision still outstanding. No remote has been configured and nothing has been published.
+Git commit metadata contains the repository author's email address. The owner's instruction to publish the completed `main` history authorizes that public history and its existing commit identities. No source-specific consent blocker beyond the documented public-source metadata was identified in this review. A separate software reuse license has not been selected; CC BY 4.0 here concerns the dataset material. The public release includes the tracked code, tests, documentation and seven generated artifacts; the raw workbook, local instructions, environment, caches and local-only inputs remain excluded.
 
 ### Acceptance review
 
@@ -223,15 +225,15 @@ This review uses the existing 36 passing tests, clean-reinstall reproduction com
 
 | Brief criterion | Status | Evidence |
 |---|---|---|
-| 1. Both records, original IDs and traceable quality decisions | Satisfied locally | Both worksheets, 28 original IDs per record and all 9,212 probe-observation rows are accounted for. Quality findings identify source rows/cells and both endpoints of change flags. The raw workbook is unchanged; no correction or observation exclusion was applied. All recorded channels have conditional modeled results; the four absent IDs and unknown metadata remain disclosed. |
+| 1. Both records, original IDs and traceable quality decisions | Satisfied | Both worksheets, 28 original IDs per record and all 9,212 probe-observation rows are accounted for. Quality findings identify source rows/cells and both endpoints of change flags. The raw workbook is unchanged; no correction or observation exclusion was applied. All recorded channels have conditional modeled results; the four absent IDs and unknown metadata remain disclosed. |
 | 2. Numerical verification under the specified settings | Satisfied | Existing tests pass for constant reference-temperature exposure, nonzero initial timestamps, the hand-calculated unequal-interval example, nondecreasing cumulative F₀ and agreement with final endpoints. |
 | 3. Complete channel summaries and figures with consistent minima | Satisfied | All 56 calculable channels appear in probe summaries and profile data; coverage is explicit. The 112 temperature/cumulative curves and 56 final-F₀ points match the exported data. Minima CH14 and CH19 agree across tables and figures, and tests retain all exact ties and withhold incalculable results. |
 | 4. Fresh-run reproduction and explicit access limitations | Satisfied for the tested environment | Clean recreation of the same `.venv/` from pinned requirements passes all tests and dependency checks. Four CSVs and three PNGs reproduce committed outputs byte for byte, including plotted data, with unchanged inputs. The version-1 source is publicly available under CC BY 4.0; it must be downloaded separately, and automated retrieval can encounter HTTP 403. |
-| 5. GitHub deliverables and interpretive limits | Local deliverables satisfied; GitHub publication pending | The local repository contains code, quality findings, numerical verification, all tables/figures and this combined README/technical report. All 17 tracked files are linked above, and the report preserves the stated interpretive limits. Source attribution and reuse terms are now verified. No remote is configured; the GitHub-hosted portion remains unmet until the separately authorized publication step. |
+| 5. GitHub deliverables and interpretive limits | Satisfied | The public GitHub repository contains code, quality findings, numerical verification, all tables/figures and this combined README/technical report. All 17 tracked files are linked above, and the report preserves the stated interpretive limits. Source attribution and reuse terms are verified; original data remain separately downloadable from the cited source. |
 
 The approved statistical additions are satisfied: included/excluded channel IDs and counts, mean/median, `ddof=1` SD, percent CV and linear quartiles/IQR reconcile with eligible probe results. The comparison figure retains individual IDs, minima, coverage and unit assumptions. Comparability limits and the absence of a defensible common window are explicit. Unsupported rack-level significance testing is an acceptable documented outcome and does not block the descriptive analysis.
 
-The full brief is not declared complete while the publication portion of criterion 5 remains pending. Source-license clearance is established under the conditions above; publication remains deferred to the owner's release decision. This documentation correction preserves existing computational verification without rerunning the analysis.
+All five acceptance criteria are satisfied for this release under the stated assumptions and access conditions. Source-license clearance is established under the conditions above. Publication preserves the previously verified implementation, numerical outputs, figures and computational evidence; the release documentation does not rerun or alter the analysis.
 
 ## Assumptions and limitations
 

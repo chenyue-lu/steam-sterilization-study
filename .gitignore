@@ -7,7 +7,7 @@
 data/
 # Store potentially restricted generated analytical outputs here.
 outputs/
-# Track only the required generated artifacts locally; redistribution is unresolved.
+# Track required generated artifacts; README records CC BY 4.0 reuse conditions.
 /results/*
 !/results/quality_findings.csv
 !/results/exposure_profiles.csv
