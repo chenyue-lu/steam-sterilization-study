@@ -2,7 +2,7 @@
 
 ## Introduction
 
-`steam_study` compares two supplied temperature records labeled for perforated-plate and rod-type racks. This educational pharmaceutical-methods case study produces traceable quality findings, separate probe-level modeled exposure calculations, summaries, and temperature/cumulative-F₀ figures. It supports descriptive comparison over observed windows; it provides no process-acceptance, sterility, compliance or pharmaceutical qualification conclusions. This README is the technical report and reproduction guide.
+`steam_study` compares supplied perforated-plate and rod-type-rack temperature records through probe-level modeled exposure, channel variation and the lowest calculated F₀ among recorded channels. This educational pharmaceutical-methods case study produces traceable quality findings, numerical profiles, summaries and three figures. This README serves as both the public project explanation and short technical report; findings describe the observed records and provide no process-acceptance, sterility, compliance or pharmaceutical qualification conclusions.
 
 ## Data and attribution
 
@@ -35,34 +35,47 @@ Numeric views support checks without mutating the original values. Every observa
 
 Missing, nonnumeric and nonfinite values are blocking. Invalid time observations, duplicate/decreasing/negative elapsed times, or fewer than two observations block every channel in the record. A temperature defect blocks its channel's complete-window eligibility. An absent worksheet or changed header mapping blocks the affected record. A source-fingerprint change blocks both records. The pipeline returns a nonzero exit code when blockers are present and still writes the findings.
 
-Positive unequal intervals are valid. Intervals differing from the median beyond the configured tolerance are informational findings with decision `retain_actual_intervals`, separate from unresolved review warnings and blocking errors. Later integration must use actual intervals. Adjacent absolute temperature changes greater than 40 assumed °C/min are review warnings. This analyst-selected screen is not a source specification, instrument-error diagnosis or process-acceptance limit. Missing temperatures are never bridged for this screen. No smoothing, sorting, interpolation, calibration adjustment or observation exclusion is applied.
+Positive unequal intervals are valid. Intervals differing from the median beyond the configured tolerance are informational findings with decision `retain_actual_intervals`, separate from unresolved review warnings and blocking errors. Integration uses actual intervals. Adjacent absolute temperature changes exceeding the configured screen are review warnings, not instrument-error diagnoses or acceptance decisions. Missing temperatures are never bridged for this screen. No smoothing, sorting, interpolation, calibration adjustment or observation exclusion is applied.
 
 `channel_assessment` entries account for all 56 recorded channels when both schemas load. `eligible_under_assumptions` means only that structural checks passed, conditional on unconfirmed Celsius units and review of warnings. `withhold_complete_window` prevents presenting affected results as complete-window exposure. Raw observations are retained in either case. There are currently no source-supported corrections; nonempty correction settings are rejected until an explicit, tested implementation exists.
 
 ### Exposure quantities and summaries
 
-Elapsed minutes are elapsed hours multiplied by 60. `exposure_profiles.csv` preserves every loaded observation with its original channel, Excel row/cell, elapsed hours and observed temperature. Numeric temperature and elapsed-minute columns support calculation and plotting; invalid numeric values remain gaps, with their originals retained separately. It records lethal rates and cumulative F₀ for each calculable probe. The pipeline rereads this CSV for the figures, preserving the saved numeric values with Python float conversion.
+For observation index $i$, elapsed hours $h_i$ become elapsed minutes $t_i=60h_i$. `exposure_profiles.csv` preserves every loaded observation with its original channel, Excel row/cell, elapsed hours and `temperature_observed`. Its numeric view, `temperature_assumed_c`, supports calculation and plotting, with invalid values represented as gaps and originals retained separately. Lethal rates and cumulative F₀ are modeled quantities defined below, separate from the observed temperatures. The two profile figures reread this CSV with Python float conversion; the final-F₀ comparison uses the eligible probe-summary quantities.
 
 `probe_summary.csv` accounts for every recorded channel, showing its observation count, record-window endpoints/duration, valid temperature count and first/last valid temperature times. `calculated_observed_window` means the entire observed window was calculated under the stated assumptions. `withheld` means complete-window calculation is blocked: lethal rates, cumulative F₀ and final F₀ are blank, with a reason and no partial-window substitute. Numerical overflow also creates an error in the quality findings; values are never clipped. `record_unavailable` rows account for configured expected channels when a record cannot load, without claiming those channels were observed.
 
-`record_summary.csv` distinguishes expected, recorded, calculable, incalculable and unavailable channels. Recorded counts remain unknown when a record cannot load. It reports minimum, maximum and range of unrounded final F₀ across calculable channels, with all tied minimum IDs. A tie means exact equality of unrounded computed values. Probe minimum flags are blank for incalculable channels. If any channel is withheld, `minimum_scope_complete` is false and the available-channel minimum is explicitly limited to calculable results; withheld IDs remain visible. Exposure is calculated separately for each probe without averaging temperatures. The approved supplementary descriptive statistics below summarize the existing final probe values without changing those calculations.
+`record_summary.csv` distinguishes expected, recorded, calculable, incalculable and unavailable channels. Recorded counts remain unknown when a record cannot load. It reports extrema, all minimum IDs and the descriptive statistics defined below. Probe minimum flags are blank for incalculable channels. If any channel is withheld, `minimum_scope_complete` is false and the minimum describes only calculable recorded channels; withheld IDs remain visible. Exposure is calculated separately for each probe without averaging temperatures. Descriptive summaries operate on those final probe values without changing their calculations.
 
 The appended descriptive fields use recorded channels with `calculated_observed_window` status and finite final F₀. `descriptive_included_channels`, `descriptive_excluded_channels` and the corresponding ID lists identify their inventory; existing `start_minutes` and `end_minutes` identify the original observed window. Withheld or nonfinite results are excluded without replacing them with zero. When a record is unavailable, excluded recorded-channel counts remain unknown and expected unavailable channels are accounted for separately. Mean, median, SD, CV, Q1, Q3 and IQR are added to the existing record summary. `sd_status` and `cv_status` explain unavailable results. Testing and window decisions are recorded in the same CSV; no supplementary common-window calculation is generated.
 
-The figures share time and temperature/exposure scales across the two records. Hatching identifies time outside observed coverage; lines stop at their last observation. Temperature gaps are not filled. Channels with withheld F₀ have no cumulative curve and are listed in the panel caption; an invalid time axis prevents drawing a potentially misleading time profile. Captions identify the lowest calculated F₀ among recorded channels and retain the source-review limitations.
+The profile figures share time and temperature/exposure scales across the two records. Hatching identifies time outside observed coverage; lines stop at their last observation. Temperature gaps are not filled. Channels with withheld F₀ have no cumulative curve and are listed in the panel caption; an invalid time axis prevents drawing a potentially misleading time profile. Captions identify the lowest calculated F₀ among recorded channels and retain the source-review limitations.
 
 ## Statistical and mathematical models
 
-The deterministic lethal-rate and cumulative-exposure model is
+### Modeled thermal exposure
 
-\[
-L(T)=10^{(T-121.1)/10},\qquad F_{0,0}=0,\qquad
-F_{0,n}=\sum_{i=1}^{n}\frac{L(T_{i-1})+L(T_i)}{2}(t_i-t_{i-1}),
-\]
+For assumed Celsius temperature $T_i$, reference temperature $T_{\mathrm{ref}}$ and sensitivity $z$, the dimensionless lethal rate and cumulative exposure are
 
-with assumed °C temperatures and elapsed-minute times defined above. SciPy cumulative trapezoidal integration uses the actual intervals separately for each probe. Cumulative F₀ starts at zero at the first observation, including when that timestamp is nonzero. Final F₀ is the last cumulative value, in minutes. No exposure before or after the observed window is extrapolated. F₀ represents modeled exposure, not measured microbial destruction.
+$$
+L_i=10^{(T_i-T_{\mathrm{ref}})/z},\qquad F_{0,0}=0,\qquad
+F_{0,n}=\sum_{i=1}^{n}\frac{L_{i-1}+L_i}{2}(t_i-t_{i-1}).
+$$
 
-Numerical verification includes constant 121.1 °C exposure (F₀ equals the observed duration in minutes, including a nonzero initial timestamp) and the hand-calculated unequal-interval example: hours `[0, 1/60, 3/60]` and temperatures `[121.1, 111.1, 121.1]` give lethal rates `[1, 0.1, 1]` and cumulative F₀ `[0, 0.55, 1.65]` minutes. Tests also verify nondecrease, endpoint/final agreement, exact tied minima, channel accounting, withholding and numerical failures.
+SciPy cumulative trapezoidal integration uses each probe's actual minute intervals. Cumulative F₀ starts at zero at the first observation, including when that timestamp is nonzero. Final F₀ is the last cumulative value, in minutes; no exposure before or after the observed window is extrapolated. Reference and sensitivity settings appear under Configurations. F₀ represents modeled thermal exposure, not measured microbial destruction.
+
+### Descriptive channel statistics
+
+For the $n$ eligible final probe values $f_j$, report count, arithmetic mean $\bar f$, median, minimum, maximum, range and
+
+$$
+s=\sqrt{\frac{\sum_{j=1}^{n}(f_j-\bar f)^2}{n-1}},\qquad
+\mathrm{CV}(\%)=100\frac{s}{\bar f}.
+$$
+
+Q1 and Q3 use `numpy.quantile(..., method="linear")`: interpolate between adjacent ordered values at zero-based rank $(n-1)p$, for $p=0.25$ and $0.75$. IQR is Q3 minus Q1. SD and CV are unavailable with fewer than two eligible channels; CV is also unavailable when the mean is zero. With no eligible values, the remaining descriptive statistics are unavailable. Valid zero F₀ results remain included; missing values are never converted to zero.
+
+These quantities describe variation among recorded channels. Their denominator counts eligible channels, not cycles or time observations; neither SD nor CV estimates cycle repeatability, a standard error or an inferential confidence interval. Minimum ties use exact equality of unrounded final F₀ and retain every tied ID.
 
 ### Comparability and testing decision
 
@@ -70,19 +83,17 @@ Evidence inspected for this decision: both original worksheets and their headers
 
 | Design question | Available evidence and interpretation |
 |---|---|
-| Experimental unit and replication | There is one supplied record per configuration. Each may represent one cycle, but a complete, independently conducted cycle is not established by the metadata. If each record is one cycle, the available cycle count is one per configuration; independence remains unverified. No independent replication is established. The 28 channels per record and repeated time observations are measurements within a record, not rack-level experimental replicates. |
-| Units and channel selection | Hours are explicit in the headers; °C remains unconfirmed. The same 28 IDs appear in both records, but roles, locations, product-interior status and physical correspondence are unknown. Use all calculable recorded channels for transparent within-record description; matching IDs do not justify pairing or establish comparable probe placement. |
+| Experimental unit and replication | One supplied record exists per configuration; a complete, independently conducted cycle is unverified. Even if each record is one cycle, only one cycle per configuration is available. The channels and repeated times are within-record measurements and do not establish independent rack-level replication. |
+| Comparable channel selection | All calculable recorded IDs are retained transparently. Unknown channel roles and physical correspondence prevent justified pairing or matched-position selection. |
 | Processing conditions | Recipes, setpoints, pressure, loads/products, initial conditions and other operating details are undocumented. Workbook authorship/editing timestamps do not establish acquisition dates, independence or comparable processing. Geometry cannot be isolated as the cause of differences. |
 | Coverage and quality | Existing outputs show 172 observations over 0–85.5 minutes and 157 over 0–78 minutes, with all 28 channels calculable in each. Existing quality findings report no internal missing values or invalid timestamps; 44 temperature-change warnings remain unresolved. Coverage outside each observed window and whole-cycle completeness are unknown. Unequal endpoints limit direct comparison of final F₀ as exposure accumulated over different windows. |
 | Shared time origin | Both numeric elapsed axes start at zero, but the source does not identify a common physical event represented by zero. The arithmetic intersection, 0–78 minutes, establishes only overlap of record-relative numbers. Equal durations would not establish equivalent process phases, conditions or channel populations. |
 
-**Window decision:** retain every verified full-observed-window result as the primary comparison. A supplementary common-window analysis is not justified by an established shared process origin and will not proceed. No common-window boundaries or eligible matched-channel set are adopted. The rod-type record has no observations after 78 minutes through the perforated-plate endpoint of 85.5 minutes; its unobserved exposure there cannot be assumed zero or recovered from the other record. Do not truncate or replace primary outputs, extrapolate beyond either record, or bridge missing coverage. Interpret existing differences as descriptions of these records with unequal coverage, not estimates of a rack-geometry effect.
+**Window decision:** retain full-observed-window results as the primary comparison. A supplementary common window is not computed because a shared process origin is unestablished. The rod-type record has no observations after 78 minutes through the perforated-plate endpoint of 85.5 minutes; that unobserved exposure cannot be assumed zero or recovered from the other record. Primary outputs are not truncated or replaced, and missing coverage is not extrapolated or bridged. Differences describe these records with unequal coverage, rather than a rack-geometry effect.
 
 **Testing decision:** no rack-level significance testing will proceed with these inputs. Even under the single-cycle interpretation, one cycle per configuration provides no replicated within-configuration cycle variation. Probe variation and repeated observations cannot supply that missing replication. No p-values, inferential confidence intervals from probe variation, probe/time-point bootstrap or permutation inference, or nonparametric substitute will be reported. No justified pairing or inferential rack-effect estimate with a confidence interval can be specified from the available design. This decision does not depend on the size or direction of the observed differences.
 
-The recorded conclusion is: **rack-level statistical significance cannot be determined from the available experimental design.** This does not constitute evidence of no difference.
-
-**Descriptive extension:** report included/excluded channel counts, arithmetic mean, median, channel SD, CV, Q1, Q3 and IQR of existing final probe F₀, alongside the unchanged primary minima, maxima, ranges and all probe results. No channel subgroup is selected according to its F₀ or warning pattern. SD uses divisor `n - 1` (`ddof=1`); CV (%) is `100 × SD / mean`. SD and CV are unavailable with fewer than two eligible channels; CV is also unavailable when the mean is zero. Valid zero F₀ results remain included. Quartiles use linear interpolation of ordered values (`numpy.quantile(..., method="linear")`); IQR is Q3 minus Q1. With no eligible channels, mean, median and quartiles are unavailable as well. These describe variation among recorded channels, not estimates of cycle repeatability, a standard error, measurement uncertainty or statistical significance. The pipeline appends them to `record_summary.csv` using the same eligible final values reported in `probe_summary.csv`. The verified exposure calculations, original output fields and two profile figures remain unchanged.
+The recorded conclusion is: **rack-level statistical significance cannot be determined from the available experimental design.** This is an unavailable test, not a nonsignificant result or evidence of no difference. Unsupported testing does not prevent the descriptive summaries, and no channel subgroup is selected according to its F₀ or warning pattern.
 
 ## Configurations
 
@@ -92,11 +103,12 @@ All authoritative settings and record/channel mappings are in [steam_study/confi
 |---|---|
 | Temperature units | Assumed °C; unconfirmed |
 | Time units | Hours, confirmed by `tiempo (h)` / `Tiempo (h)` |
-| Reference temperature / z | 121.1 °C / 10 °C |
+| Reference temperature $T_{\mathrm{ref}}$ / sensitivity $z$ | 121.1 °C / 10 °C |
 | Irregular-interval comparison | Relative tolerance 1e-7; absolute tolerance 1e-10 hours |
 | Adjacent-change review screen | Absolute change greater than 40 assumed °C/min |
 | Source-supported corrections | None |
 | Minimum ties | Exact equality of unrounded final F₀; retain every tied ID |
+| Descriptive SD / quantiles | `ddof=1` / `method="linear"` |
 | Randomness | `MASTER_SEED = 42`; pipeline is deterministic, with no sampling or fitting |
 
 ## Results
@@ -123,6 +135,8 @@ All exposure statistics are in minutes, while CV is a percentage; values are rou
 
 These supplementary statistics do not resolve the comparability limitations or alter the primary full-window results. No rack-level test, inferential confidence interval or common-window analysis is performed.
 
+The perforated-plate record has a wider range and larger channel SD, while the rod-type record has a higher median and larger IQR. These describe the observed channel inventories and do not establish consistent rack superiority.
+
 ![Both records' observed channel temperatures, with unequal coverage and unit assumptions shown](results/figures/temperature_profiles.png)
 
 ![Both records' cumulative modeled F₀ profiles and minimum recorded channels](results/figures/cumulative_f0.png)
@@ -135,12 +149,12 @@ The locally tracked [quality findings](results/quality_findings.csv), [exposure 
 
 ## Setup and reproduction
 
-Tested on Windows with Python 3.14.7 and Git 2.55.0.windows.5. The single project environment is `.venv/`. The actual resolved direct dependencies are pandas 3.1.2, NumPy 2.5.5, SciPy 1.18.1, Matplotlib 3.11.2 and openpyxl 3.1.5. [requirements.txt](requirements.txt) pins these and all resolved runtime dependencies. `pip check` reports no broken requirements. Tests use standard-library `unittest`; no test-framework dependency is needed.
+The tested environment is Windows 11, build 10.0.26300, AMD64, with CPython 3.14.7 and Git 2.55.0.windows.5. The single isolated environment is `.venv/`, with `include-system-site-packages = false` and bootstrap pip 26.2.1. Direct runtime versions are pandas 3.1.2, NumPy 2.5.5, SciPy 1.18.1, Matplotlib 3.11.2 and openpyxl 3.1.5. [requirements.txt](requirements.txt) pins these and every resolved runtime dependency. Tests use standard-library `unittest`.
 
-From the repository root in PowerShell, create `.venv/` if it does not already exist:
+With the authorized, unchanged workbook at the repository root, run the following from that directory in PowerShell. The first command clears and recreates only `.venv/`, providing a clean reinstall at the same path:
 
 ```powershell
-py -3.14 -m venv .venv
+py -3.14 -m venv --clear .venv
 .\.venv\Scripts\python.exe -m pip install --no-cache-dir -r requirements.txt
 ```
 
@@ -148,12 +162,20 @@ Use that environment's Python without relying on activation scripts or the Windo
 
 ```powershell
 $env:PATH = (Join-Path (Get-Location) '.venv/Scripts') + ';' + $env:PATH
-python run_pipeline.py
-python -m unittest discover -s tests -v
+python --version
 python -m pip check
+python -m unittest discover -s tests -p "test_project.py"
+python run_pipeline.py
+git diff --exit-code -- results/
 ```
 
-The entry point regenerates all four CSVs and three PNGs listed below, and exits nonzero if any calculation-blocking finding remains. It needs no credentials, runtime secrets or random seeds beyond configuration. Matplotlib uses a headless backend and keeps its font cache inside `.venv/matplotlib/`. Without the private workbook, the pipeline writes blocking findings, unavailable-channel summaries and figures identifying missing results, then exits nonzero. Synthetic tests remain runnable; the five source-dependent tests are explicitly skipped if the workbook is unavailable. With the supplied workbook, all 36 tests pass. The source audit covers the original observations, channel accounting, cumulative endpoints and supplementary statistics reconciled against final probe values. Additional tests check independently calculated descriptive expectations, even-inventory linear quartiles, the `n - 1` SD denominator, excluded/missing/unrecorded values, fewer than two eligible channels, zero mean, and comparison points/labels for withheld channels. Increasing the number of time observations is tested to leave the descriptive channel denominator and unsupported rack-level testing decision unchanged.
+The entry point regenerates all four CSVs and three PNGs listed below and exits nonzero if calculation-blocking findings remain. It needs no credentials or secret environment variables. Matplotlib uses a headless backend and keeps its font cache inside `.venv/matplotlib/`.
+
+All 36 tests pass after the clean reinstall, and `pip check` reports no broken requirements. Mathematical checks include constant 121.1 °C exposure with a nonzero initial timestamp, and hours `[0, 1/60, 3/60]` with temperatures `[121.1, 111.1, 121.1]`, whose hand-calculated cumulative F₀ is `[0, 0.55, 1.65]` minutes. Other checks cover source traceability, cumulative nondecrease/endpoints, ties, withheld results, independently calculated descriptives, linear quartiles, SD denominators, zero-mean CV and plot values. Increasing time observations is tested not to create independent experimental replicates.
+
+With unchanged inputs, this clean environment reproduces the committed numerical tables and all three figures, including their plotted data. The environment exactly matches the pinned runtime dependencies; no pin or implementation corrections are required for the tested setup.
+
+Without the private workbook, five source-dependent tests are explicitly skipped and synthetic tests remain runnable. The pipeline writes source-unavailable findings, unavailable-channel summaries and figures, then exits nonzero. Committed outputs permit inspection but do not replace authorized source access for full regeneration.
 
 ## Repository and outputs
 
@@ -177,10 +199,26 @@ The entry point regenerates all four CSVs and three PNGs listed below, and exits
 | [results/figures/cumulative_f0.png](results/figures/cumulative_f0.png) | Calculable channels' cumulative exposure and minima |
 | [results/figures/f0_comparison.png](results/figures/f0_comparison.png) | Eligible final probe F₀ values and descriptive boxes, with original IDs, minima and coverage |
 
-The original workbook and local instruction documents are excluded from Git. The seven generated artifacts above are tracked locally alongside code, tests, pinned dependencies and this README. Their redistribution remains unresolved; no public release or push is authorized by this milestone.
+The original workbook and local instruction documents are excluded from Git. The seven generated artifacts above are tracked locally alongside code, tests, pinned dependencies and this README. Public distribution remains subject to the source/access and reuse conditions under Data and attribution.
+
+### Acceptance review
+
+This review uses the existing 36 passing tests, clean-reinstall reproduction comparison, preserved source fingerprint, committed outputs and documentation checks. No implementation or dependency changes occurred after that verification.
+
+| Brief criterion | Status | Evidence |
+|---|---|---|
+| 1. Both records, original IDs and traceable quality decisions | Satisfied locally | Both worksheets, 28 original IDs per record and all 9,212 probe-observation rows are accounted for. Quality findings identify source rows/cells and both endpoints of change flags. The raw workbook is unchanged; no correction or observation exclusion was applied. All recorded channels have conditional modeled results; the four absent IDs and unknown metadata remain disclosed. |
+| 2. Numerical verification under the specified settings | Satisfied | Existing tests pass for constant reference-temperature exposure, nonzero initial timestamps, the hand-calculated unequal-interval example, nondecreasing cumulative F₀ and agreement with final endpoints. |
+| 3. Complete channel summaries and figures with consistent minima | Satisfied | All 56 calculable channels appear in probe summaries and profile data; coverage is explicit. The 112 temperature/cumulative curves and 56 final-F₀ points match the exported data. Minima CH14 and CH19 agree across tables and figures, and tests retain all exact ties and withhold incalculable results. |
+| 4. Fresh-run reproduction and explicit access limitations | Satisfied for the tested environment | Clean recreation of the same `.venv/` from pinned requirements passes all tests and dependency checks. Four CSVs and three PNGs reproduce committed outputs byte for byte, including plotted data, with unchanged inputs. Private source access remains necessary and is documented. |
+| 5. GitHub deliverables and interpretive limits | Local deliverables satisfied; GitHub publication pending | The local repository contains code, quality findings, numerical verification, all tables/figures and this combined README/technical report. All 17 tracked files are linked above, and the report preserves the stated interpretive limits. No remote is configured; the GitHub-hosted portion remains unmet until the separate publication step and source/reuse clearance. |
+
+The approved statistical additions are satisfied: included/excluded channel IDs and counts, mean/median, `ddof=1` SD, percent CV and linear quartiles/IQR reconcile with eligible probe results. The comparison figure retains individual IDs, minima, coverage and unit assumptions. Comparability limits and the absence of a defensible common window are explicit. Unsupported rack-level significance testing is an acceptable documented outcome and does not block the descriptive analysis.
+
+The full brief is not declared complete while the publication portion of criterion 5 remains pending. Publication and redistribution are deferred; the verified local analysis and documentation are ready for that later review without treating unknown permissions as clearance.
 
 ## Assumptions and limitations
 
-Unconfirmed Celsius units remain consequential to any later exposure model. Unknown probe roles prevent assuming product-interior measurements or identifying proven product cold spots. Any later minimum must be described as the lowest calculated F₀ among recorded channels, with omitted/incalculable channels disclosed.
+Unconfirmed Celsius units are consequential because the lethal-rate model is exponential. Unknown probe roles prevent assuming product-interior measurements or identifying proven product cold spots. A lowest calculated F₀ among recorded channels applies to the available inventory only; omitted or incalculable channels remain disclosed.
 
 There is one observed record per rack type, with unequal coverage. Channels are not cycle replicates and cannot establish repeatability. Unknown operating conditions prevent attributing differences solely to rack geometry or claiming consistent superiority. Review warnings have unknown causes; their retention is not evidence that they are correct measurements. The source and reuse limitations above constrain independent reproduction and any future public release. These industrial records are not pharmaceutical manufacturing or qualification evidence.
